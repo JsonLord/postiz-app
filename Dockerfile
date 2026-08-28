@@ -44,7 +44,12 @@ COPY var/docker/nginx.conf /etc/nginx/nginx.conf
 RUN pnpm install --frozen-lockfile
 
 # Build the frontend/backend/orchestrator so `pnpm run pm2` has something to run.
-RUN NODE_OPTIONS="--max-old-space-size=4096" pnpm run build
+# Built as separate RUN steps (rather than the combined `pnpm run build`) so each
+# process fully exits and releases its memory before the next one starts, and the
+# frontend forces the classic webpack build instead of Next.js 16's default
+# Turbopack build, which was OOM-killing the container on HF's cpu-basic hardware.
+RUN NODE_OPTIONS="--max-old-space-size=3072" pnpm --filter ./apps/backend --filter ./apps/orchestrator run build
+RUN NODE_OPTIONS="--max-old-space-size=3072" pnpm --filter ./apps/frontend exec next build --webpack
 
 # Make scripts executable
 RUN chmod +x /app/var/docker/start.sh /app/var/docker/backup.sh
