@@ -60,7 +60,12 @@ const nextConfig = {
   },
 };
 
-export default withSentryConfig(nextConfig, {
+// withSentryConfig doesn't just handle sourcemap upload — it also wraps every
+// route/instrumentation file at build time, which is expensive on its own.
+// Skip it entirely on the HF Space build (no Sentry credentials there anyway).
+export default process.env.HF_SPACE_BUILD === 'true'
+  ? nextConfig
+  : withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
