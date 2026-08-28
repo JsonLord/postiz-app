@@ -54,6 +54,16 @@ RUN pnpm install --frozen-lockfile
 # frontend forces the classic webpack build instead of Next.js 16's default
 # Turbopack build, which was OOM-killing the container on HF's cpu-basic hardware.
 RUN NODE_OPTIONS="--max-old-space-size=3072" pnpm --workspace-concurrency=1 --filter ./apps/backend --filter ./apps/orchestrator run build
+
+# Diagnostic: report the actual memory ceiling the build container sees,
+# since the frontend build has been OOMKilled at the very start of
+# "Creating an optimized production build" regardless of bundler or
+# sourcemap settings, which points at a much smaller limit than expected.
+RUN echo "=== free -h ===" && free -h || true; \
+    echo "=== cgroup v2 memory.max ===" && cat /sys/fs/cgroup/memory.max 2>/dev/null || true; \
+    echo "=== cgroup v1 memory.limit_in_bytes ===" && cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || true; \
+    echo "=== nproc ===" && nproc || true
+
 RUN NODE_OPTIONS="--max-old-space-size=3072" pnpm --filter ./apps/frontend exec next build --webpack
 
 # Make scripts executable
