@@ -13,6 +13,11 @@ ENV NEXT_PUBLIC_BACKEND_URL="http://localhost:7860/api"
 ENV BACKEND_INTERNAL_URL="http://localhost:3000"
 ENV IS_GENERAL="true"
 ENV DISABLE_REGISTRATION="false"
+# Skips generating production sourcemaps (see apps/frontend/next.config.js) —
+# Sentry isn't configured here (no SENTRY_AUTH_TOKEN) and generating full
+# client+server sourcemaps was pushing the frontend build over the Space's
+# memory limit.
+ENV HF_SPACE_BUILD="true"
 
 # Avoid interactive prompts from debconf/apt
 ARG DEBIAN_FRONTEND=noninteractive
