@@ -22,13 +22,16 @@ const nextConfig = {
   },
   reactStrictMode: false,
   transpilePackages: ['crypto-hash'],
-  // Enable production sourcemaps for Sentry
-  productionBrowserSourceMaps: true,
+  // Enable production sourcemaps for Sentry. Skipped on memory-constrained
+  // build environments (e.g. the Hugging Face Space Docker build) where
+  // Sentry isn't configured (no SENTRY_AUTH_TOKEN) and generating full
+  // client+server sourcemaps was pushing the build over its memory limit.
+  productionBrowserSourceMaps: process.env.HF_SPACE_BUILD !== 'true',
 
   // Custom webpack config to ensure sourcemaps are generated properly
   webpack: (config, { buildId, dev, isServer, defaultLoaders }) => {
     // Enable sourcemaps for both client and server in production
-    if (!dev) {
+    if (!dev && process.env.HF_SPACE_BUILD !== 'true') {
       config.devtool = isServer ? 'source-map' : 'hidden-source-map';
     }
 
@@ -57,14 +60,19 @@ const nextConfig = {
   },
 };
 
-export default withSentryConfig(nextConfig, {
+// withSentryConfig doesn't just handle sourcemap upload — it also wraps every
+// route/instrumentation file at build time, which is expensive on its own.
+// Skip it entirely on the HF Space build (no Sentry credentials there anyway).
+export default process.env.HF_SPACE_BUILD === 'true'
+  ? nextConfig
+  : withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
 
   // Sourcemap configuration optimized for monorepo
   sourcemaps: {
-    disable: false,
+    disable: process.env.HF_SPACE_BUILD === 'true',
     // More comprehensive asset patterns for monorepo
     assets: [
       '.next/static/**/*.js',
